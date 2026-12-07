@@ -1,6 +1,13 @@
-# Traveler's Titles
+# <img src="icon.png" width="64" alt=""> Traveler's Titles
 
 A Sunrise 26.3 client-only port of [Traveler's Titles](https://github.com/YUNG-GANG/Travelers-Titles) (26.1.2 branch, 6.1.0) by YUNG (LGPL-3.0-only).
+
+Ported to Sunrise by arismoko; maintained by Joeypc6 after arismoko. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+![Entering a desert](docs/screenshots/biome-title.png)
+![Entering the Nether](page/dimension-title.png)
+![A region title registered by another mod](docs/screenshots/region-title.png)
+![Settings under Options > Mods](docs/screenshots/settings.png)
 
 ## What it does
 

@@ -3,12 +3,12 @@ id = "travelerstitles"
 name = "Traveler's Titles"
 version = "0.6.0"
 description = "Epic, RPG-like titles when entering biomes and dimensions."
-authors = ["YUNGNICKYOUNG", "arismoko"]
+authors = ["Joeypc6", "YUNGNICKYOUNG", "arismoko"]
 license = "LGPL-3.0-only"
-credits = "Original mod by YUNG (YUNG-GANG); ported to Sunrise by arismoko."
-homepage = "https://github.com/arismoko/sunrise-ports"
+credits = "Original mod by YUNG (YUNG-GANG); ported to Sunrise by arismoko; maintained by Joeypc6."
+homepage = "https://github.com/Joeypc6/TravelersTitles-Sunrise"
 side = "client"
 
 [native]
 game = "26.3"
-sunrise = "1427a62e9c59ac8f4e593d5339b42f83ea16d967"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
