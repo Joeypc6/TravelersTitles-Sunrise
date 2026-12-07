@@ -215,12 +215,14 @@ pub fn register_settings(r: &mut dyn Registrar) {
             add("reset_cache", toggle("reset_cache", true));
         }
         add("surface_only", toggle("surface_only", kind == Kind::Biome));
+        if kind == Kind::Biome {
+            let name = "regions_enabled";
+            specs.push((
+                name.to_owned(),
+                SettingSpec::toggle(name, label(name), true).tooltip(tooltip(name)),
+            ));
+        }
     }
-    let name = "regions_enabled";
-    specs.push((
-        name.to_owned(),
-        SettingSpec::toggle(name, label(name), true).tooltip(tooltip(name)),
-    ));
     for (name, default, min, max) in [
         ("sound_biomes_volume", 1.0, 0.0, 2.0),
         ("sound_biomes_pitch", 1.0, 0.5, 2.0),
