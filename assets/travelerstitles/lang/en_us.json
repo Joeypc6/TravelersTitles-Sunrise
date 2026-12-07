@@ -528,6 +528,8 @@
   "config.travelerstitles.sound_dimensions_volume.tooltip": "The volume of the sound that plays when a dimension title displays.",
   "config.travelerstitles.sound_dimensions_pitch": "Dimension Sound Effect Pitch",
   "config.travelerstitles.sound_dimensions_pitch.tooltip": "The pitch of the sound that plays when a dimension title displays.",
+  "config.travelerstitles.regions_enabled": "Titles from other mods",
+  "config.travelerstitles.regions_enabled.tooltip": "Show a title when entering a region another mod has named. It looks and sounds like a biome title.",
   "config.travelerstitles.category.biomes": "Biome titles",
   "config.travelerstitles.category.dimensions": "Dimension titles",
   "config.travelerstitles.category.sounds": "Sounds"

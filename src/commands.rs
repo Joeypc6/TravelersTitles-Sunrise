@@ -53,6 +53,8 @@ pub fn register(commands: &mut Vec<ClientCommandRegistration>, state: &Arc<Mutex
                 s.biome.clear_recent();
                 s.dimension.clear_timer();
                 s.dimension.clear_recent();
+                s.region.clear_timer();
+                s.regions.clear();
             });
             say(
                 host,

@@ -1,7 +1,7 @@
 //! The title rules: timers, fade, recently shown entries, translation keys and layout.
 //! Pure logic with no host access, so it is unit-tested.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 /// One title renderer's options, read from the settings each time they are needed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,6 +93,53 @@ impl Title {
         self.recent.clear();
         self.displayed = None;
     }
+}
+
+/// Ticks outside a region before entering it announces it again.
+pub const REENTRY_TICKS: u32 = 200;
+
+type RegionKey = (String, String);
+
+/// Which `(source, id)` region the player is in, and how long ago they left the others.
+#[derive(Debug, Default)]
+pub struct RegionTracker {
+    current: Option<RegionKey>,
+    away: BTreeMap<RegionKey, u32>,
+}
+
+impl RegionTracker {
+    /// Called once a tick; true when the title of the region in `now` should start.
+    pub fn tick(&mut self, now: Option<(&str, &str)>) -> bool {
+        self.away.retain(|_, ticks| {
+            *ticks += 1;
+            *ticks < REENTRY_TICKS
+        });
+        if self.current.as_ref().map(|(s, i)| (s.as_str(), i.as_str())) == now {
+            return false;
+        }
+        if let Some(left) = self.current.take() {
+            self.away.insert(left, 0);
+        }
+        let Some((source, id)) = now else {
+            return false;
+        };
+        let key = (source.to_owned(), id.to_owned());
+        let announce = self.away.remove(&key).is_none();
+        self.current = Some(key);
+        announce
+    }
+
+    pub fn clear(&mut self) {
+        self.current = None;
+        self.away.clear();
+    }
+}
+
+/// The subtitle's top-left corner: aligned like the title, 13 title pixels below it.
+pub fn subtitle_origin(style: &Style, width: f32, size: f32, screen: [f32; 2]) -> [f32; 2] {
+    let [x, y] = origin(style, 0.0, screen);
+    let half = if style.centered { width as i32 / 2 } else { 0 };
+    [x - size * half as f32, y + 13.0 * style.size]
 }
 
 /// `Util.makeDescriptionId(prefix, id)`: `prefix.namespace.path` with `/` in the path as `.`.
@@ -283,6 +330,73 @@ mod tests {
         left.centered = false;
         left.x = 5;
         assert_eq!(origin(&left, 40.0, [320.0, 240.0]), [10.0, -66.0]);
+    }
+
+    const A: Option<(&str, &str)> = Some(("mod", "a"));
+    const B: Option<(&str, &str)> = Some(("mod", "b"));
+
+    fn stay(tracker: &mut RegionTracker, at: Option<(&str, &str)>, ticks: u32) -> u32 {
+        (0..ticks).map(|_| u32::from(tracker.tick(at))).sum()
+    }
+
+    #[test]
+    fn a_region_is_announced_once_while_inside() {
+        let mut t = RegionTracker::default();
+        assert!(t.tick(A));
+        assert_eq!(stay(&mut t, A, 1000), 0);
+    }
+
+    #[test]
+    fn a_region_is_announced_again_only_after_ten_seconds_outside() {
+        let mut t = RegionTracker::default();
+        assert!(t.tick(A));
+        assert_eq!(stay(&mut t, None, REENTRY_TICKS - 1), 0);
+        assert!(!t.tick(A));
+        assert_eq!(stay(&mut t, None, REENTRY_TICKS), 0);
+        assert!(t.tick(A));
+    }
+
+    #[test]
+    fn walking_between_two_regions_does_not_repeat_them() {
+        let mut t = RegionTracker::default();
+        assert!(t.tick(A));
+        assert!(t.tick(B));
+        assert!(!t.tick(A));
+        assert!(!t.tick(B));
+        assert_eq!(stay(&mut t, B, REENTRY_TICKS), 0);
+        assert!(t.tick(A));
+    }
+
+    #[test]
+    fn the_same_id_from_another_source_is_another_region() {
+        let mut t = RegionTracker::default();
+        assert!(t.tick(A));
+        assert!(t.tick(Some(("other", "a"))));
+    }
+
+    #[test]
+    fn clearing_the_tracker_announces_afresh_and_no_region_never_announces() {
+        let mut t = RegionTracker::default();
+        assert_eq!(stay(&mut t, None, 500), 0);
+        assert!(t.tick(A));
+        t.clear();
+        assert!(t.tick(A));
+    }
+
+    #[test]
+    fn the_subtitle_sits_below_the_title_and_aligns_with_it() {
+        let s = style();
+        assert_eq!(
+            subtitle_origin(&s, 40.0, 1.0, [320.0, 240.0]),
+            [140.0, 80.0]
+        );
+        let mut left = style();
+        left.centered = false;
+        left.x = 5;
+        assert_eq!(
+            subtitle_origin(&left, 40.0, 1.0, [320.0, 240.0]),
+            [10.0, -40.0]
+        );
     }
 
     #[test]

@@ -1,15 +1,17 @@
 #![deny(unsafe_code)]
 
 //! Traveler's Titles for Sunrise: a large title fades in and out over the HUD when the
-//! player enters a new biome or dimension.
+//! player enters a new biome or dimension, or a region another mod named through [`api`].
 
+pub mod api;
 mod commands;
 mod config;
 mod titles;
 
 use crate::config::{Kind, Lists, MOD_ID};
 use crate::titles::{
-    Style, Title, backdrop_argb, backdrop_rect, description_id, opacity, origin, parse_color,
+    RegionTracker, Style, Title, backdrop_argb, backdrop_rect, description_id, opacity, origin,
+    parse_color, subtitle_origin,
 };
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientTickPostEvent, ClientTickPreEvent, DrawContext,
@@ -29,18 +31,23 @@ const UNDERGROUND_TAG: &str = "travelerstitles:is_underground";
 pub enum TitleKind {
     Biome,
     Dimension,
+    /// A region another mod registered through [`api`].
+    Region,
 }
 
-/// Posted on the client just before a biome or dimension title starts. Other mods listen to
+/// The subtitle's size as a share of the title's.
+const SUBTITLE_SCALE: f32 = 0.6;
+
+/// Posted on the client just before a biome, dimension or region title starts. Other mods listen to
 /// it with `#[subscribe]` (their crate depends on this mod): they may change the text or
 /// colour, or cancel the title; a cancelled title shows nothing and plays no sound.
 #[derive(mod_api::Event)]
 #[event(id = "travelerstitles:title_display", side = client, cancellable)]
 #[non_exhaustive]
 pub struct TitleDisplayEvent {
-    /// Whether this is a biome or a dimension title.
+    /// Whether this is a biome, dimension or region title.
     pub kind: TitleKind,
-    /// The biome or dimension id the title is for, such as `minecraft:desert`.
+    /// What the title is for: a biome or dimension id, or `source:region_id` for a region.
     pub id: String,
     /// The title text; a listener may replace it.
     pub text: String,
@@ -67,6 +74,7 @@ struct Pending {
     kind: TitleKind,
     id: String,
     text: String,
+    subtitle: String,
     color: u32,
     style: Style,
 }
@@ -75,11 +83,37 @@ struct Pending {
 pub(crate) struct State {
     pub biome: Title,
     pub dimension: Title,
+    pub region: Title,
+    pub subtitle: String,
+    pub regions: RegionTracker,
     pub lists: Lists,
     /// The dimension the player was in at the last tick, to notice a change.
     last_dimension: Option<String>,
     /// The frame's world partial tick, from `render_frame_pre`.
     partial_tick: f32,
+}
+
+impl State {
+    fn show(&mut self, kind: TitleKind, text: String, subtitle: String, color: u32, style: &Style) {
+        match kind {
+            TitleKind::Dimension => self.dimension.display(text, color, style),
+            TitleKind::Biome => self.biome.display(text, color, style),
+            TitleKind::Region => {
+                self.biome.clear_timer();
+                self.region.display(text, color, style);
+                self.subtitle = subtitle;
+            }
+        }
+    }
+
+    /// The title in the biome slot of the screen: a showing region title takes its place.
+    fn place_title(&self) -> &Title {
+        if self.region.is_showing() {
+            &self.region
+        } else {
+            &self.biome
+        }
+    }
 }
 
 #[derive(Default)]
@@ -150,20 +184,19 @@ impl TravelersTitles {
             if event.cancelled {
                 continue;
             }
-            with_state(&self.state, |state| match pending.kind {
-                TitleKind::Dimension => {
-                    state
-                        .dimension
-                        .display(event.text, event.color, &pending.style);
-                }
-                TitleKind::Biome => {
-                    state.biome.display(event.text, event.color, &pending.style);
-                }
+            with_state(&self.state, |state| {
+                state.show(
+                    pending.kind,
+                    event.text,
+                    pending.subtitle,
+                    event.color,
+                    &pending.style,
+                );
             });
             let sound = match pending.kind {
                 TitleKind::Dimension => Some(Kind::Dimension),
                 // The biome sound would overlap the dimension's.
-                TitleKind::Biome => {
+                TitleKind::Biome | TitleKind::Region => {
                     let dimension_showing = with_state(&self.state, |s| s.dimension.is_showing());
                     (!dimension_showing).then_some(Kind::Biome)
                 }
@@ -201,6 +234,12 @@ impl TravelersTitles {
         let biome_style = config::read_style(host, Kind::Biome);
         let dimension_style = config::read_style(host, Kind::Dimension);
 
+        let regions_enabled = config::regions_enabled(host);
+        let chunk = [pos[0].div_euclid(16), pos[2].div_euclid(16)];
+        let hit = regions_enabled
+            .then(|| api::at(&dimension, chunk))
+            .flatten();
+
         with_state(&self.state, |state| {
             // `playerChangedDimension`: forget the recent biomes when the dimension changes.
             let changed = state
@@ -228,9 +267,33 @@ impl TravelersTitles {
                     kind: TitleKind::Dimension,
                     id: dimension.clone(),
                     text,
+                    subtitle: String::new(),
                     color,
                     style: dimension_style,
                 });
+            }
+
+            // Region title.
+            if !regions_enabled {
+                state.regions.clear();
+                state.region.clear_timer();
+            }
+            let now = hit.as_ref().map(|h| (h.source.as_str(), h.id.as_str()));
+            if state.regions.tick(now)
+                && let Some(hit) = hit
+            {
+                pending.push(Pending {
+                    kind: TitleKind::Region,
+                    id: format!("{}:{}", hit.source, hit.id),
+                    text: hit.title,
+                    subtitle: hit.subtitle,
+                    color: hit.color.unwrap_or(biome_style.color),
+                    style: biome_style,
+                });
+                return;
+            }
+            if state.region.is_showing() {
+                return;
             }
 
             // Biome title.
@@ -266,6 +329,7 @@ impl TravelersTitles {
                 kind: TitleKind::Biome,
                 id: biome,
                 text,
+                subtitle: String::new(),
                 color,
                 style: biome_style,
             });
@@ -276,6 +340,7 @@ impl TravelersTitles {
     fn draw_title(
         draw: &mut dyn DrawContext,
         title: &Title,
+        subtitle: Option<&str>,
         style: &Style,
         partial: f32,
         background: u32,
@@ -290,14 +355,29 @@ impl TravelersTitles {
         if opacity <= 8 {
             return;
         }
-        let width = draw.text_width(text);
-        let at = origin(style, width, draw.size());
-        let backdrop = backdrop_argb(background, opacity);
-        if backdrop >> 24 != 0 {
-            draw.fill(backdrop_rect(at, width, style.size), backdrop);
-        }
         let argb = ((opacity as u32) << 24) | (title.color & 0xFF_FFFF);
-        draw.text_scaled(text, at, style.size, argb, style.shadow);
+        let backdrop = backdrop_argb(background, opacity);
+        let screen = draw.size();
+        let width = draw.text_width(text);
+        let below = subtitle
+            .filter(|s| !s.is_empty())
+            .map(|s| (s, draw.text_width(s)));
+        let mut line = |text: &str, size: f32, at: [f32; 2], width: f32| {
+            if backdrop >> 24 != 0 {
+                draw.fill(backdrop_rect(at, width, size), backdrop);
+            }
+            draw.text_scaled(text, at, size, argb, style.shadow);
+        };
+        line(text, style.size, origin(style, width, screen), width);
+        if let Some((text, width)) = below {
+            let size = style.size * SUBTITLE_SCALE;
+            line(
+                text,
+                size,
+                subtitle_origin(style, width, size, screen),
+                width,
+            );
+        }
     }
 }
 
@@ -324,6 +404,7 @@ impl Hooks for TravelersTitles {
         with_state(&self.state, |state| {
             state.dimension.tick();
             state.biome.tick();
+            state.region.tick();
         });
     }
 
@@ -340,7 +421,12 @@ impl Hooks for TravelersTitles {
         _host: &mut dyn ClientHost,
         _event: &mut ClientPlayerLoggingOutEvent,
     ) {
-        with_state(&self.state, |state| state.last_dimension = None);
+        api::clear_all();
+        with_state(&self.state, |state| {
+            state.last_dimension = None;
+            state.regions.clear();
+            state.region.clear_timer();
+        });
     }
 
     /// `DeltaTracker.getGameTimeDeltaPartialTick` for the frame, held while paused.
@@ -365,10 +451,51 @@ impl Hooks for TravelersTitles {
         Self::draw_title(
             event.draw,
             &state.dimension,
+            None,
             &dimension_style,
             partial,
             background,
         );
-        Self::draw_title(event.draw, &state.biome, &biome_style, partial, background);
+        let subtitle = state.region.is_showing().then_some(state.subtitle.as_str());
+        Self::draw_title(
+            event.draw,
+            state.place_title(),
+            subtitle,
+            &biome_style,
+            partial,
+            background,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_no_region_the_biome_title_keeps_its_place() {
+        let style = config::defaults(Kind::Biome);
+        let mut state = State::default();
+        state.show(TitleKind::Biome, "Plains".into(), String::new(), 0, &style);
+        assert!(!state.regions.tick(None));
+        state.region.tick();
+        assert!(!state.region.is_showing());
+        assert!(state.biome.is_showing());
+        assert_eq!(state.place_title().displayed.as_deref(), Some("Plains"));
+    }
+
+    #[test]
+    fn a_region_title_stops_the_biome_title_and_leaves_its_rules_alone() {
+        let style = config::defaults(Kind::Biome);
+        let mut state = State::default();
+        state.show(TitleKind::Biome, "Plains".into(), String::new(), 0, &style);
+        state.biome.cooldown = 40;
+        state.biome.add_recent(5, "minecraft:plains".into());
+        state.show(TitleKind::Region, "Town".into(), "Of A".into(), 0, &style);
+        assert!(!state.biome.is_showing());
+        assert_eq!(state.biome.cooldown, 40);
+        assert!(state.biome.recently_shown("minecraft:plains"));
+        assert_eq!(state.place_title().displayed.as_deref(), Some("Town"));
+        assert_eq!(state.subtitle, "Of A");
     }
 }

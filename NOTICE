@@ -12,5 +12,7 @@ en_us.json has the Options → Mods labels and tooltips added), the sound events
 three .ogg files (assets/travelerstitles/sounds*) and the `is_underground` biome tag
 (data/travelerstitles/tags). The mod icon (icon.png) is the original's icon, resized.
 
+Modified 2026-12-07 by Joeypc6: added region titles for other mods (travelerstitles::api).
+
 This port is distributed under the same licence as the original (LGPL-3.0-only); the full
 licence texts are in COPYING and COPYING.LESSER (the latter also as LICENSE).

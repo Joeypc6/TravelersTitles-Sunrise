@@ -148,6 +148,11 @@ pub fn biome_reset_cache_on_dimension_change(host: &dyn ClientHost) -> bool {
     read_bool(host, "biomes_reset_cache").unwrap_or(true)
 }
 
+/// Whether regions other mods register get titles.
+pub fn regions_enabled(host: &dyn ClientHost) -> bool {
+    read_bool(host, "regions_enabled").unwrap_or(true)
+}
+
 /// Only show titles in a roofless dimension when the player sees the sky.
 pub fn only_at_surface(host: &dyn ClientHost, kind: Kind) -> bool {
     read_bool(host, &key(kind, "surface_only")).unwrap_or(kind == Kind::Biome)
@@ -211,6 +216,11 @@ pub fn register_settings(r: &mut dyn Registrar) {
         }
         add("surface_only", toggle("surface_only", kind == Kind::Biome));
     }
+    let name = "regions_enabled";
+    specs.push((
+        name.to_owned(),
+        SettingSpec::toggle(name, label(name), true).tooltip(tooltip(name)),
+    ));
     for (name, default, min, max) in [
         ("sound_biomes_volume", 1.0, 0.0, 2.0),
         ("sound_biomes_pitch", 1.0, 0.5, 2.0),
@@ -418,6 +428,7 @@ mod tests {
     #[test]
     fn every_setting_has_a_category_by_its_name() {
         assert!(category("biomes_enabled").ends_with("biomes"));
+        assert!(category("regions_enabled").ends_with("biomes"));
         assert!(category("dimensions_color").ends_with("dimensions"));
         assert!(category("sound_biomes_pitch").ends_with("sounds"));
         assert!(category("sound_dimensions_volume").ends_with("sounds"));
@@ -431,6 +442,7 @@ mod tests {
                 keys.push(key(kind, name));
             }
         }
+        keys.push("regions_enabled".to_owned());
         for k in &keys {
             assert!(k.len() <= 64 && k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'));
         }

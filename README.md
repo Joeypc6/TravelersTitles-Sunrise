@@ -13,7 +13,9 @@ A Sunrise 26.3 client-only port of [Traveler's Titles](https://github.com/YUNG-G
 - **Commands** (permission level 2): `/biometitle <biome>` and `/dimensiontitle <dimension>` show a title as a preview, and `/tt_reload` clears the running titles and recent lists.
 - **Translations**: the original's English, Japanese, Russian, Ukrainian and Chinese files, with about 470 dimension and modded-biome names and colours.
 - **Text background**: a backdrop behind each title follows the vanilla Text Background option and fades with the title; it is not drawn when the option is limited to chat.
-- **Mod event**: other mods can depend on this one and listen to `TitleDisplayEvent` (`travelerstitles:title_display`, client side, cancellable) with `#[subscribe]`. It is posted just before a biome or dimension title starts and carries the kind, the biome or dimension id, the text and the colour; a listener may change the text or colour, or cancel the title (no title, no sound).
+- **Region titles**: other mods can give chunk sets a title, an optional subtitle and a colour. It shows when you enter the region, uses the biome title's look and sound, and repeats only after 10 seconds outside. **Titles from other mods** turns it off.
+- **Mod API**: a mod that depends on this one calls `travelerstitles::api::replace(source, regions)` and `api::clear(source)`. Regions are kept in memory and dropped on logout.
+- **Mod event**: other mods can depend on this one and listen to `TitleDisplayEvent` (`travelerstitles:title_display`, client side, cancellable) with `#[subscribe]`. It is posted just before a biome, dimension or region title starts and carries the kind, the id (`source:region_id` for a region), the text and the colour; a listener may change the text or colour, or cancel the title (no title, no sound).
 - **Settings**: everything but the two blacklists is on **Options → Mods → Traveler's Titles**; the blacklists are in `config/travelerstitles.toml` and reload when saved.
 
 Client-side only: works in single player and on any multiplayer server.
