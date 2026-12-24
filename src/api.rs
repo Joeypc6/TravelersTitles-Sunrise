@@ -1,6 +1,6 @@
-//! Titles other mods show when the player enters a set of chunks; callable from any thread.
+//! Titles other mods show for a set of chunks, and biome title suppression; callable from any thread.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 pub const MAX_REGIONS_PER_SOURCE: usize = 64;
@@ -75,19 +75,30 @@ struct Stored {
     color: Option<u32>,
 }
 
-struct Registry(BTreeMap<String, Vec<Stored>>);
+struct Registry {
+    regions: BTreeMap<String, Vec<Stored>>,
+    suppressors: BTreeSet<String>,
+}
 
 impl Registry {
     const fn new() -> Self {
-        Self(BTreeMap::new())
+        Self {
+            regions: BTreeMap::new(),
+            suppressors: BTreeSet::new(),
+        }
     }
 
     fn replace(&mut self, source: &str, regions: Vec<Region>) -> usize {
-        self.0.remove(source);
+        self.regions.remove(source);
         if !valid_id(source) {
             return 0;
         }
-        let others: usize = self.0.values().flatten().map(|r| r.chunks.len()).sum();
+        let others: usize = self
+            .regions
+            .values()
+            .flatten()
+            .map(|r| r.chunks.len())
+            .sum();
         let mut room = MAX_CHUNKS_PER_SOURCE.min(MAX_CHUNKS_TOTAL.saturating_sub(others));
         let mut kept: Vec<Stored> = Vec::new();
         for region in regions {
@@ -113,14 +124,27 @@ impl Registry {
         }
         let count = kept.len();
         if count > 0 {
-            self.0.insert(source.to_owned(), kept);
+            self.regions.insert(source.to_owned(), kept);
         }
         count
     }
 
+    fn suppress(&mut self, source: &str, on: bool) {
+        if !on {
+            self.suppressors.remove(source);
+        } else if valid_id(source) && !self.suppressors.contains(source) {
+            self.suppressors.insert(source.to_owned());
+        }
+    }
+
+    fn clear(&mut self, source: &str) {
+        self.regions.remove(source);
+        self.suppressors.remove(source);
+    }
+
     fn at(&self, dimension: &str, chunk: [i32; 2]) -> Option<Hit> {
         let dimension = full_dimension(dimension);
-        self.0.iter().find_map(|(source, regions)| {
+        self.regions.iter().find_map(|(source, regions)| {
             let region = regions
                 .iter()
                 .find(|r| r.dimension == dimension && r.chunks.contains(&chunk))?;
@@ -164,9 +188,25 @@ pub fn replace(source: &str, regions: Vec<Region>) -> usize {
     registry().replace(source, regions)
 }
 
-/// Removes all of `source`'s regions.
+/// Removes all of `source`'s regions and its biome title suppression.
 pub fn clear(source: &str) {
-    registry().0.remove(source);
+    registry().clear(source);
+}
+
+/// While any source has it on, biome titles and their sound are hidden whatever the player's setting says; dropped on logout.
+///
+/// Dimension and region titles still show. An empty or too long `source` is ignored.
+pub fn suppress_biomes(source: &str, on: bool) {
+    registry().suppress(source, on);
+}
+
+/// The first source hiding biome titles, by name.
+pub(crate) fn biome_suppressor() -> Option<String> {
+    registry().suppressors.first().cloned()
+}
+
+pub(crate) fn biomes_suppressed() -> bool {
+    !registry().suppressors.is_empty()
 }
 
 /// The first match by source name, then list order.
@@ -175,7 +215,9 @@ pub(crate) fn at(dimension: &str, chunk: [i32; 2]) -> Option<Hit> {
 }
 
 pub(crate) fn clear_all() {
-    registry().0.clear();
+    let mut registry = registry();
+    registry.regions.clear();
+    registry.suppressors.clear();
 }
 
 #[cfg(test)]
@@ -314,7 +356,46 @@ mod tests {
     }
 
     #[test]
+    fn any_source_suppresses_until_each_turns_it_off_or_is_cleared() {
+        let mut r = Registry::new();
+        assert!(r.suppressors.is_empty());
+        r.suppress("b", true);
+        r.suppress("a", true);
+        r.suppress("a", true);
+        assert_eq!(r.suppressors.first().map(String::as_str), Some("a"));
+        r.suppress("a", false);
+        assert_eq!(r.suppressors.first().map(String::as_str), Some("b"));
+        r.suppress("c", false);
+        assert_eq!(r.suppressors.len(), 1);
+        r.clear("b");
+        assert!(r.suppressors.is_empty());
+    }
+
+    #[test]
+    fn suppression_takes_the_ids_regions_take_and_keeps_them() {
+        let mut r = Registry::new();
+        r.suppress("", true);
+        r.suppress(&"x".repeat(MAX_ID_CHARS + 1), true);
+        assert!(r.suppressors.is_empty());
+        r.replace("a", vec![region("one", vec![[0, 0]])]);
+        r.suppress("a", true);
+        r.replace("a", vec![region("two", vec![[0, 0]])]);
+        assert!(r.suppressors.contains("a"));
+        assert_eq!(id_at(&r, [0, 0]).as_deref(), Some("two"));
+        r.suppress("a", false);
+        assert_eq!(id_at(&r, [0, 0]).as_deref(), Some("two"));
+    }
+
+    #[test]
     fn the_public_functions_share_one_registry() {
+        suppress_biomes("api_a", true);
+        assert!(biomes_suppressed());
+        clear("api_a");
+        assert!(!biomes_suppressed());
+        suppress_biomes("api_b", true);
+        assert_eq!(biome_suppressor().as_deref(), Some("api_b"));
+        clear_all();
+        assert_eq!(biome_suppressor(), None);
         assert_eq!(replace("api_a", vec![region("one", vec![[900, 900]])]), 1);
         assert_eq!(replace("api_b", vec![region("two", vec![[901, 900]])]), 1);
         clear("api_a");

@@ -1,6 +1,7 @@
 {
   "travelerstitles.commands.biometitle.invalid": "\"%s\" does not seem to be a valid biome",
   "travelerstitles.commands.biometitle.notfound": "No title found for biome \"%s\"",
+  "travelerstitles.commands.biomes_hidden": "Biome titles hidden by %s",
   "travelerstitles.minecraft.overworld.color": "ffffff",
   "travelerstitles.minecraft.overworld": "Overworld",
   "travelerstitles.minecraft.the_nether.color": "750909",
@@ -471,7 +472,7 @@
   "text.autoconfig.travelerstitles-fabric-26_1.option.sound.dimensionPitch": "Dimension Sound Effect Pitch",
   "text.autoconfig.travelerstitles-fabric-26_1.option.sound.dimensionPitch.@Tooltip": "The pitch of the sound that plays when a dimension title displays.",
   "config.travelerstitles.biomes_enabled": "Biome Titles: Enabled",
-  "config.travelerstitles.biomes_enabled.tooltip": "Show a title when entering a new biome.",
+  "config.travelerstitles.biomes_enabled.tooltip": "Show a title when entering a new biome. Another mod, such as Foundry Settlements, can hide biome titles whatever is set here.",
   "config.travelerstitles.biomes_fade_in": "Biome Titles: Text Fade-In Time",
   "config.travelerstitles.biomes_fade_in.tooltip": "How long the fade-in effect lasts, in ticks. 20 ticks = 1 second.",
   "config.travelerstitles.biomes_display": "Biome Titles: Text Display Time",

@@ -1,4 +1,4 @@
-Traveler's Titles for Sunrise (version 0.6.0)
+Traveler's Titles for Sunrise (version 0.7.0)
 
 A port of Traveler's Titles 26.1.2 (6.1.0) by YUNG (YUNG-GANG, author YUNGNICKYOUNG).
 Original source: https://github.com/YUNG-GANG/Travelers-Titles
@@ -13,6 +13,7 @@ three .ogg files (assets/travelerstitles/sounds*) and the `is_underground` biome
 (data/travelerstitles/tags). The mod icon (icon.png) is the original's icon, resized.
 
 Modified by Joeypc6, 2026-12-07: added region titles for other mods (travelerstitles::api).
+Modified by Joeypc6, 2026-12-24: other mods can hide biome titles (travelerstitles::api::suppress_biomes).
 Maintained by Joeypc6 since 2026-12-07, after arismoko.
 
 This port is distributed under the same licence as the original (LGPL-3.0-only); the full

@@ -1,6 +1,8 @@
 {
   "travelerstitles.commands.biometitle.invalid": "«%s» кажется, не является допустимым биомом",
   "travelerstitles.commands.biometitle.notfound": "Не найдено названия для биома «%s»",
+  "travelerstitles.commands.biomes_hidden": "Названия биомов скрыты модом %s",
+  "config.travelerstitles.biomes_enabled.tooltip": "Показывать название при входе в новый биом. Другой мод, например Foundry Settlements, может скрыть названия биомов независимо от этой настройки.",
 
   "travelerstitles.minecraft.overworld.color": "ffffff",
   "travelerstitles.minecraft.overworld": "Надземный Мир",

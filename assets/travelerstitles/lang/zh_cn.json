@@ -1,6 +1,8 @@
 {
   "travelerstitles.commands.biometitle.invalid": "“%s”似乎不是一个有效的生物群系",
   "travelerstitles.commands.biometitle.notfound": "未找到“%s”生物群系的标题",
+  "travelerstitles.commands.biomes_hidden": "%s已隐藏生物群系标题",
+  "config.travelerstitles.biomes_enabled.tooltip": "进入新的生物群系时显示标题。其他模组（例如 Foundry Settlements）可以无视此设置隐藏生物群系标题。",
 
   "travelerstitles.minecraft.overworld": "主世界",
   "travelerstitles.minecraft.the_nether": "下界",

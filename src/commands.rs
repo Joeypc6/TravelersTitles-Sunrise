@@ -2,7 +2,7 @@
 //! players with permission level 2 (the original's `requires(hasPermission(2))`).
 
 use crate::config::{self, Kind, MOD_ID};
-use crate::{State, biome_title, dimension_title, with_state};
+use crate::{State, api, biome_title, dimension_title, with_state};
 use mod_api::text::TextStyle;
 use mod_api::{
     ClientCommandRegistration, ClientHost, Command, CommandArgumentValue, CommandInvocation,
@@ -60,6 +60,9 @@ pub fn register(commands: &mut Vec<ClientCommandRegistration>, state: &Arc<Mutex
                 host,
                 Text::literal("Loading changes from Traveler's Titles config..."),
             );
+            if let Some(line) = hidden_line(host) {
+                say(host, line);
+            }
             Some(1)
         }),
     );
@@ -103,7 +106,22 @@ fn say(host: &mut dyn ClientHost, line: Text) {
     let _ = host.chat_line(line);
 }
 
+/// Which mod hides biome titles, as a chat line; None while none does.
+fn hidden_line(host: &dyn ClientHost) -> Option<Text> {
+    let source = api::biome_suppressor()?;
+    let mods = host.mods();
+    let name = mods.display_name(&source).unwrap_or(&source);
+    Some(Text::translate(
+        "travelerstitles.commands.biomes_hidden",
+        vec![Text::literal(name)],
+    ))
+}
+
 fn biome_command(state: &Mutex<State>, host: &mut dyn ClientHost, target: &Target) -> Option<i32> {
+    if let Some(line) = hidden_line(host) {
+        say(host, line);
+        return None;
+    }
     let arg = target.printable();
     let Target::Resource(identifier) = target else {
         say(
