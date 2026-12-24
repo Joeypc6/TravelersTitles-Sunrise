@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- **Biome title suppression API**: a mod can hide biome titles and their sound with `travelerstitles::api::suppress_biomes(source, true)`, whatever **Biome Titles: Enabled** says, and undo it with `false` or `api::clear(source)`. Dimension and region titles still show. `/biometitle` and `/tt_reload` name the mod that hides them.
+
 ## 0.6.0
 
 First release maintained by Joeypc6 after arismoko.

@@ -106,6 +106,14 @@ impl State {
         }
     }
 
+    /// Ends a showing biome title while another mod hides them; true when they are hidden.
+    fn hide_biome(&mut self, suppressed: bool) -> bool {
+        if suppressed {
+            self.biome.clear_timer();
+        }
+        suppressed
+    }
+
     /// The title in the biome slot of the screen: a showing region title takes its place.
     fn place_title(&self) -> &Title {
         if self.region.is_showing() {
@@ -181,7 +189,8 @@ impl TravelersTitles {
             let mut event =
                 TitleDisplayEvent::new(pending.kind, pending.id, pending.text, pending.color);
             host.post(&mut event);
-            if event.cancelled {
+            // A listener may have hidden biome titles just now.
+            if event.cancelled || (pending.kind == TitleKind::Biome && api::biomes_suppressed()) {
                 continue;
             }
             with_state(&self.state, |state| {
@@ -239,6 +248,7 @@ impl TravelersTitles {
         let hit = regions_enabled
             .then(|| api::at(&dimension, chunk))
             .flatten();
+        let biomes_suppressed = api::biomes_suppressed();
 
         with_state(&self.state, |state| {
             // `playerChangedDimension`: forget the recent biomes when the dimension changes.
@@ -297,6 +307,9 @@ impl TravelersTitles {
             }
 
             // Biome title.
+            if state.hide_biome(biomes_suppressed) {
+                return;
+            }
             let Some(biome) = level.client_biome(h, pos) else {
                 return;
             };
@@ -482,6 +495,27 @@ mod tests {
         assert!(!state.region.is_showing());
         assert!(state.biome.is_showing());
         assert_eq!(state.place_title().displayed.as_deref(), Some("Plains"));
+    }
+
+    #[test]
+    fn hiding_biome_titles_ends_the_biome_title_only() {
+        let style = config::defaults(Kind::Biome);
+        let mut state = State::default();
+        state.show(
+            TitleKind::Dimension,
+            "Nether".into(),
+            String::new(),
+            0,
+            &style,
+        );
+        state.show(TitleKind::Region, "Town".into(), String::new(), 0, &style);
+        state.show(TitleKind::Biome, "Plains".into(), String::new(), 0, &style);
+        assert!(!state.hide_biome(false));
+        assert!(state.biome.is_showing());
+        assert!(state.hide_biome(true));
+        assert!(!state.biome.is_showing());
+        assert!(state.dimension.is_showing());
+        assert!(state.region.is_showing());
     }
 
     #[test]

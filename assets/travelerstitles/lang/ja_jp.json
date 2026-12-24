@@ -1,6 +1,8 @@
 {
   "travelerstitles.commands.biometitle.invalid": "\"%s\" は有効なバイオームではないようです",
   "travelerstitles.commands.biometitle.notfound": "\"%s\" のバイオームのタイトルが見つかりません",
+  "travelerstitles.commands.biomes_hidden": "%sによりバイオームのタイトルは非表示です",
+  "config.travelerstitles.biomes_enabled.tooltip": "新しいバイオームに入るとタイトルを表示します。Foundry Settlements などの他のMODは、この設定に関係なくバイオームのタイトルを非表示にできます。",
 
   "travelerstitles.minecraft.overworld": "オーバーワールド",
   "travelerstitles.minecraft.the_nether": "ネザー",

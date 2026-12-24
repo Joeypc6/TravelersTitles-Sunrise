@@ -11,7 +11,7 @@ Traveler's Titles shows a large title with the name of the biome or dimension yo
 - **Commands** (permission level 2): `/biometitle <biome>` and `/dimensiontitle <dimension>` show a title as a preview, and `/tt_reload` clears the running titles and recent lists.
 - **Translations**: the original's English, Japanese, Russian, Ukrainian and Chinese files, with about 470 dimension and modded-biome names and colours.
 - **Text background**: a backdrop behind each title follows the vanilla Text Background option and fades with the title; it is not drawn when the option is limited to chat.
-- **Region titles**: other mods can give chunk sets a title, subtitle and colour through `travelerstitles::api`; **Titles from other mods** turns it off.
+- **Region titles**: other mods can give chunk sets a title, subtitle and colour through `travelerstitles::api`; **Titles from other mods** turns it off. A mod can also hide biome titles through the same API.
 - **Mod event**: other mods can listen to `travelerstitles:title_display`, posted before a biome, dimension or region title starts, to change its text or colour or cancel it.
 - **Settings**: everything but the two blacklists is on **Options → Mods → Traveler's Titles**, in Biome titles, Dimension titles and Sounds sections; the blacklists are in `config/travelerstitles.toml` and reload when saved.
 

@@ -1,6 +1,8 @@
 {
   "travelerstitles.commands.biometitle.invalid": "\"%s\" не здається дійсним біомом",
   "travelerstitles.commands.biometitle.notfound": "Для біому не знайдено назви \"%s\"",
+  "travelerstitles.commands.biomes_hidden": "Назви біомів приховано модом %s",
+  "config.travelerstitles.biomes_enabled.tooltip": "Показувати назву під час входу в новий біом. Інший мод, наприклад Foundry Settlements, може приховати назви біомів незалежно від цього налаштування.",
 
   "travelerstitles.minecraft.overworld": "Верхній світ",
   "travelerstitles.minecraft.the_nether": "Незер",
